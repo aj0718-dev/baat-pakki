@@ -1,11 +1,47 @@
 import express, { type NextFunction, type Request, type Response } from "express";
 import fs from "node:fs";
+import { z } from "zod";
 import path from "node:path";
 import { publicStatus } from "./config.js";
 import { HttpError } from "./errors.js";
 import { storage } from "./storage.js";
 import { sarvamSpeak, sarvamTranscribe } from "./sarvam.js";
-import { isLang } from "../shared/languages.js";
+import { isLang, partyLangs, type LangCode } from "../shared/languages.js";
+import {
+  AgreementSchema,
+  aiAgreementSchema,
+  aiTranslationSchema,
+  LangCodeSchema,
+  LangTextSchema,
+  SpeakerSchema,
+  TermKeySchema,
+  TermsSchema,
+  TurnSchema,
+  type AiAgreement,
+} from "../shared/schema.js";
+import { TERM_KEYS } from "../shared/terms.js";
+import { generateJSON, requireAi } from "./llm.js";
+import { AGREEMENT_SYSTEM, extractPrompt, gapPrompt, TRANSLATE_SYSTEM, translatePrompt } from "./prompts.js";
+
+function parseBody<S extends z.ZodType>(schema: S, body: unknown): z.infer<S> {
+  const r = schema.safeParse(body);
+  if (!r.success) throw new HttpError(400, "bad_request", `Invalid request: ${z.prettifyError(r.error).slice(0, 300)}`);
+  return r.data;
+}
+
+/** Normalise AI output: only our languages, empty text for missing terms, questions only for open terms. */
+function cleanAi(ai: AiAgreement, langs: LangCode[]): AiAgreement {
+  const terms = {} as AiAgreement["terms"];
+  for (const k of TERM_KEYS) {
+    const t = ai.terms[k];
+    const text = Object.fromEntries(langs.map((l) => [l, t.status === "missing" ? "" : (t.text[l] ?? "").trim()]));
+    terms[k] = { status: t.status, text };
+  }
+  const missing_questions = ai.missing_questions
+    .filter((q) => terms[q.term].status !== "agreed")
+    .map((q) => ({ term: q.term, question: Object.fromEntries(langs.map((l) => [l, (q.question[l] ?? "").trim()])) }));
+  return { terms, missing_questions };
+}
 
 export function createApp() {
   const app = express();
@@ -36,6 +72,50 @@ export function createApp() {
     if (!isLang(lang)) throw new HttpError(400, "bad_request", "Unknown language.");
     if (typeof text !== "string" || !text.trim()) throw new HttpError(400, "bad_request", "Nothing to read.");
     res.json(await sarvamSpeak(text.trim(), lang));
+  });
+
+  // ---- AI: translate one turn ----
+  app.post("/api/ai/translate", async (req, res) => {
+    requireAi();
+    const body = parseBody(
+      z.object({ text: z.string().trim().min(1).max(4000), from: LangCodeSchema, to: z.array(LangCodeSchema).min(1).max(6) }),
+      req.body,
+    );
+    const to = [...new Set(body.to)].filter((l) => l !== body.from);
+    if (!to.length) return void res.json({ translation: {} });
+    const out = await generateJSON(aiTranslationSchema(to), TRANSLATE_SYSTEM, translatePrompt(body.text, body.from, to), "low");
+    res.json({ translation: out.translation });
+  });
+
+  // ---- AI: conversation -> agreement terms + questions ----
+  app.post("/api/ai/extract", async (req, res) => {
+    requireAi();
+    const body = parseBody(
+      z.object({ parties: AgreementSchema.shape.parties, transcript: z.array(TurnSchema).min(1).max(100) }),
+      req.body,
+    );
+    const langs = partyLangs(body.parties.employer.lang, body.parties.worker.lang);
+    const out = await generateJSON(aiAgreementSchema(langs), AGREEMENT_SYSTEM, extractPrompt(body.parties, body.transcript, langs), "medium");
+    res.json(cleanAi(out as AiAgreement, langs));
+  });
+
+  // ---- AI: gap answer -> updated agreement ----
+  app.post("/api/ai/gap", async (req, res) => {
+    requireAi();
+    const body = parseBody(
+      z.object({
+        parties: AgreementSchema.shape.parties,
+        terms: TermsSchema,
+        term: TermKeySchema,
+        question: LangTextSchema,
+        answer: z.object({ speaker: SpeakerSchema, lang: LangCodeSchema, text: z.string().trim().min(1).max(2000) }),
+      }),
+      req.body,
+    );
+    const langs = partyLangs(body.parties.employer.lang, body.parties.worker.lang);
+    const prompt = gapPrompt(body.parties, body.terms, body.term, body.question, body.answer, langs);
+    const out = await generateJSON(aiAgreementSchema(langs), AGREEMENT_SYSTEM, prompt, "medium");
+    res.json(cleanAi(out as AiAgreement, langs));
   });
 
   app.get("/api/agreements", async (_req, res) => {
