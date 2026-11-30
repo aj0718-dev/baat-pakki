@@ -1,7 +1,7 @@
 // Reads configuration from environment variables at call time (so tests can change them).
 // Secrets never leave this module except to call the provider APIs.
 
-export type AiProvider = "anthropic" | "sarvam" | "sample";
+export type AiProvider = "anthropic" | "gemini" | "sarvam" | "sample";
 export type VoiceProvider = "sarvam" | "browser";
 
 const env = (name: string): string => (process.env[name] ?? "").trim();
@@ -10,6 +10,8 @@ export const config = {
   port: () => Number(env("PORT")) || 3000,
   anthropicKey: () => env("ANTHROPIC_API_KEY"),
   anthropicModel: () => env("ANTHROPIC_MODEL") || "claude-sonnet-5-5",
+  geminiKey: () => env("GEMINI_API_KEY"),
+  geminiModel: () => env("GEMINI_MODEL") || "gemini-3.5-flash-lite",
   sarvamKey: () => env("SARVAM_API_KEY"),
   sarvamChatModel: () => env("SARVAM_CHAT_MODEL") || "sarvam-105b",
   sarvamSttModel: () => env("SARVAM_STT_MODEL") || "saaras:v3",
@@ -19,16 +21,31 @@ export const config = {
   dataDir: () => env("DATA_DIR"),
 };
 
-/** Which AI provider is active. LLM_PROVIDER = auto | anthropic | sarvam. Falls back to sample when the key is missing. */
+/**
+ * Which AI provider is active. LLM_PROVIDER = auto | anthropic | gemini | sarvam.
+ * auto order: Anthropic → Gemini → Sarvam → Sample (Gemini before Sarvam so Sarvam credit is kept for voice).
+ * A forced provider whose key is missing falls back to Sample mode.
+ */
 export function aiProvider(): AiProvider {
   const wanted = env("LLM_PROVIDER").toLowerCase() || "auto";
-  const hasAnthropic = Boolean(config.anthropicKey());
-  const hasSarvam = Boolean(config.sarvamKey());
-  if (wanted === "anthropic") return hasAnthropic ? "anthropic" : "sample";
-  if (wanted === "sarvam") return hasSarvam ? "sarvam" : "sample";
-  if (hasAnthropic) return "anthropic";
-  if (hasSarvam) return "sarvam";
+  const has = {
+    anthropic: Boolean(config.anthropicKey()),
+    gemini: Boolean(config.geminiKey()),
+    sarvam: Boolean(config.sarvamKey()),
+  };
+  if (wanted === "anthropic" || wanted === "gemini" || wanted === "sarvam") return has[wanted] ? wanted : "sample";
+  if (has.anthropic) return "anthropic";
+  if (has.gemini) return "gemini";
+  if (has.sarvam) return "sarvam";
   return "sample";
+}
+
+/** Model name shown in the status chip (never a secret). */
+function aiModelName(ai: AiProvider): string | null {
+  if (ai === "anthropic") return config.anthropicModel();
+  if (ai === "gemini") return config.geminiModel();
+  if (ai === "sarvam") return config.sarvamChatModel();
+  return null;
 }
 
 /** Voice in/out provider. VOICE_PROVIDER = auto | sarvam | browser. */
@@ -46,7 +63,7 @@ export function publicStatus() {
     stt: voice,
     tts: voice,
     ai,
-    aiModel: ai === "anthropic" ? config.anthropicModel() : ai === "sarvam" ? config.sarvamChatModel() : null,
+    aiModel: aiModelName(ai),
     publicBaseUrl: config.publicBaseUrl() || null,
   };
 }

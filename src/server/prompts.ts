@@ -8,6 +8,9 @@ const langName = (l: LangCode) => `${langInfo(l).english} (${l})`;
 const SCRIPT_RULE =
   "Write each language in its own script: Hindi and Marathi in Devanagari, Bengali in Bengali script, Kannada in Kannada script, Tamil in Tamil script, Telugu in Telugu script, English in English. Digits may stay as 0-9.";
 
+const SPOKEN_RULE =
+  "Use everyday spoken words that a cook or cleaner uses at home, not formal or textbook words. For example, in Hindi write 'हफ़्ते की छुट्टी' (not 'साप्ताहिक अवकाश') and 'ज़्यादा काम' (not 'अतिरिक्त कार्य'). The text will be read aloud.";
+
 export const AGREEMENT_SYSTEM = `You are Baat Pakki. You write down a spoken work agreement between an employer and a domestic worker (cook, cleaner, nanny) in India. The two people may speak different languages, and the worker may not be able to read, so the agreement will be read aloud to them.
 
 Rules:
@@ -16,6 +19,7 @@ Rules:
 - If something is vague, contradictory or half-said, mark it "unclear" and ask about it.
 - If a term was not talked about at all, mark it "missing" and make its text "" in every language.
 - Use very simple, short sentences (about grade-5 reading level). No legal words.
+- ${SPOKEN_RULE}
 - Translate faithfully. Do not add or drop meaning. The words came from speech-to-text and may have small errors; use the most likely meaning.
 - Write money like "₹9,000 per month" (₹ sign, Indian digit grouping).
 - ${SCRIPT_RULE}
@@ -97,6 +101,7 @@ ${shape(langs)}`;
 
 export const TRANSLATE_SYSTEM = `You translate what people say in a conversation between an employer and a domestic worker in India.
 - Translate faithfully and simply. Keep numbers, names, days and amounts exactly. Do not add or drop meaning.
+- ${SPOKEN_RULE}
 - The text came from speech-to-text and may have small errors; translate the most likely meaning.
 - ${SCRIPT_RULE}
 - Reply with one JSON object only. No markdown, no code fences, no extra words.`;

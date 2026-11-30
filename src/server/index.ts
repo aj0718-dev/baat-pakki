@@ -1,4 +1,15 @@
+import fs from "node:fs";
 import { createApp } from "./app.js";
+
+// Local runs (`npm start` / `npm run dev`) read ./.env if present. Real environment variables win.
+// In Docker there is no .env inside the image; compose passes variables via `environment:`.
+if (fs.existsSync(".env")) {
+  try {
+    process.loadEnvFile(".env");
+  } catch (e) {
+    console.warn("Could not read .env:", (e as Error).message);
+  }
+}
 import { config, publicStatus } from "./config.js";
 import { storage } from "./storage.js";
 

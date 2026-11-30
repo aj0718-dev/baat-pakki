@@ -5,6 +5,7 @@ import { z } from "zod";
 import { aiProvider, config } from "./config.js";
 import { HttpError, keyNotSet } from "./errors.js";
 import { sarvamChat } from "./sarvam.js";
+import { geminiChat } from "./gemini.js";
 
 type Msg = { role: "user" | "assistant"; content: string };
 export type Effort = "low" | "medium";
@@ -74,16 +75,19 @@ function mapAnthropicError(e: unknown): HttpError {
   return new HttpError(502, "upstream_error", "The AI call failed. Please try again.");
 }
 
+const AI_KEYS = "ANTHROPIC_API_KEY, GEMINI_API_KEY or SARVAM_API_KEY";
+
 async function callLLM(system: string, messages: Msg[], effort: Effort): Promise<string> {
   const provider = aiProvider();
   if (provider === "anthropic") return callAnthropic(system, messages, effort);
+  if (provider === "gemini") return geminiChat(system, messages);
   if (provider === "sarvam") return sarvamChat([{ role: "system", content: system }, ...messages]);
-  throw keyNotSet("AI", "ANTHROPIC_API_KEY or SARVAM_API_KEY");
+  throw keyNotSet("AI", AI_KEYS);
 }
 
 /** Throws the friendly "key not set" error when no AI provider is configured. */
 export function requireAi() {
-  if (aiProvider() === "sample") throw keyNotSet("AI", "ANTHROPIC_API_KEY or SARVAM_API_KEY");
+  if (aiProvider() === "sample") throw keyNotSet("AI", AI_KEYS);
 }
 
 /** Extract the first JSON object from model text (tolerates code fences or stray words around it). */

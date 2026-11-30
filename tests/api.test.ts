@@ -8,7 +8,7 @@ import { createApp } from "../src/server/app";
 import { computeAgreementHash } from "../src/shared/hash";
 import { sampleAgreement } from "./helpers";
 
-const KEYS = ["ANTHROPIC_API_KEY", "SARVAM_API_KEY", "LLM_PROVIDER", "VOICE_PROVIDER", "PUBLIC_BASE_URL"];
+const KEYS = ["ANTHROPIC_API_KEY", "GEMINI_API_KEY", "GEMINI_MODEL", "SARVAM_API_KEY", "LLM_PROVIDER", "VOICE_PROVIDER", "PUBLIC_BASE_URL"];
 let server: Server;
 let base = "";
 let dataDir = "";
@@ -52,6 +52,27 @@ describe("health and status", () => {
     const raw = await (await fetch(`${base}/api/status`)).text();
     expect(JSON.parse(raw)).toMatchObject({ stt: "sarvam", tts: "sarvam", ai: "anthropic", aiModel: "claude-sonnet-5-5" });
     expect(raw).not.toContain("SECRET");
+  });
+
+  it("uses Gemini when only a Gemini key is set (voice stays in the browser), without leaking the key", async () => {
+    process.env.GEMINI_API_KEY = "AQ.test-SECRET-3";
+    const raw = await (await fetch(`${base}/api/status`)).text();
+    expect(JSON.parse(raw)).toMatchObject({ ai: "gemini", aiModel: "gemini-3.5-flash-lite", stt: "browser", tts: "browser" });
+    expect(raw).not.toContain("SECRET");
+  });
+
+  it("auto order is Anthropic, then Gemini, then Sarvam", async () => {
+    process.env.GEMINI_API_KEY = "g";
+    process.env.SARVAM_API_KEY = "s";
+    expect((await (await fetch(`${base}/api/status`)).json()).ai).toBe("gemini");
+    process.env.ANTHROPIC_API_KEY = "a";
+    expect((await (await fetch(`${base}/api/status`)).json()).ai).toBe("anthropic");
+  });
+
+  it("a forced provider without its key falls back to Sample mode", async () => {
+    process.env.LLM_PROVIDER = "gemini";
+    process.env.SARVAM_API_KEY = "s";
+    expect((await (await fetch(`${base}/api/status`)).json()).ai).toBe("sample");
   });
 
   it("LLM_PROVIDER=sarvam uses Sarvam chat; VOICE_PROVIDER=browser keeps browser speech", async () => {

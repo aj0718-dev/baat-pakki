@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 export type Status = {
   stt: "sarvam" | "browser";
   tts: "sarvam" | "browser";
-  ai: "anthropic" | "sarvam" | "sample";
+  ai: "anthropic" | "gemini" | "sarvam" | "sample";
   aiModel: string | null;
   publicBaseUrl: string | null;
 };

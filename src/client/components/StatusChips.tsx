@@ -4,6 +4,7 @@ const label = {
   sarvam: "Sarvam",
   browser: "Browser",
   anthropic: "Claude",
+  gemini: "Gemini",
   sample: "Sample",
 } as const;
 
