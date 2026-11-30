@@ -20,6 +20,7 @@ import {
   type AiAgreement,
 } from "../shared/schema.js";
 import { TERM_KEYS } from "../shared/terms.js";
+import { computeAgreementHash } from "../shared/hash.js";
 import { generateJSON, requireAi } from "./llm.js";
 import { AGREEMENT_SYSTEM, extractPrompt, gapPrompt, TRANSLATE_SYSTEM, translatePrompt } from "./prompts.js";
 
@@ -132,6 +133,24 @@ export function createApp() {
         };
       }),
     });
+  });
+
+  // ---- Save a final agreement (server recomputes the hash; the client can't choose the ID) ----
+  app.post("/api/agreements", async (req, res) => {
+    const body = parseBody(AgreementSchema.extend({ id: z.string().max(64).optional(), hash: z.string().max(128).optional() }), req.body);
+    if (!body.consents.employer || !body.consents.worker)
+      throw new HttpError(400, "bad_request", "Both people must say yes before the agreement is saved.");
+    const { hash, id } = computeAgreementHash(body);
+    await storage.save({ ...body, id, hash });
+    res.status(201).json({ id, hash });
+  });
+
+  app.get("/api/agreements/:id", async (req, res) => {
+    const id = String(req.params.id).toLowerCase();
+    if (!/^[a-f0-9]{8}$/.test(id)) throw new HttpError(404, "not_found", "No agreement with that ID.");
+    const found = await storage.get(id);
+    if (!found) throw new HttpError(404, "not_found", "No agreement with that ID.");
+    res.json(found);
   });
 
   app.use("/api", (_req, _res, next) => next(new HttpError(404, "not_found", "No such API route.")));

@@ -217,14 +217,20 @@ export function Gaps({ status }: { status: Status | null }) {
       </div>
       <SampleResultNote show={status?.ai === "sample"} />
 
-      <Card className="space-y-4 border-2 border-amber-300 bg-amber-50/60">
+      <Card className={`space-y-4 border-2 ${phase === "done" ? "border-emerald-300 bg-emerald-50/50" : "border-amber-300 bg-amber-50/60"}`}>
         <div className="flex items-center gap-3">
           <span aria-hidden="true" className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white text-3xl">
             {TERM_ICONS[item.term]}
           </span>
           <div>
-            <div className="text-sm font-semibold uppercase tracking-wide text-amber-900">
-              {stillUnclear ? "Still not clear — please answer again" : item.reason === "unclear" ? "Not clear yet" : "Not decided yet"}
+            <div className={`text-sm font-semibold uppercase tracking-wide ${phase === "done" ? "text-emerald-800" : "text-amber-900"}`}>
+              {phase === "done"
+                ? "Decided ✓"
+                : stillUnclear
+                  ? "Still not clear — please answer again"
+                  : item.reason === "unclear"
+                    ? "Not clear yet"
+                    : "Not decided yet"}
             </div>
             <h2 className="text-2xl font-bold">
               {termLabel(item.term, langs[0])}

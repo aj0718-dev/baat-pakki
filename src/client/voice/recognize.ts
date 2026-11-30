@@ -1,10 +1,13 @@
 // Voice input. Two backends behind one interface:
 //  - "browser": Web Speech API (Chrome/Edge), live interim transcript.
 //  - "sarvam":  MediaRecorder -> POST /api/stt -> Sarvam speech-to-text (key stays on the server).
+//  - "audio":   MediaRecorder only, no transcript (consent fallback on browsers without speech recognition).
 // With wantAudio, the raw audio is also kept (used for the spoken consent).
 import { langInfo, type LangCode } from "../../shared/languages";
 
-export type VoiceMode = "sarvam" | "browser";
+export type VoiceMode = "sarvam" | "browser" | "audio";
+
+export const mediaRecorderSupported = () => typeof MediaRecorder !== "undefined";
 
 export type RecordResult = {
   text: string;
@@ -168,7 +171,8 @@ export function startRecording(opts: RecordOptions): RecordingHandle {
   let cancelImpl: () => void = () => {};
 
   const done = (async (): Promise<RecordResult | null> => {
-    if (opts.mode === "sarvam") {
+    if (opts.mode === "sarvam" || opts.mode === "audio") {
+      if (!mediaRecorderSupported()) throw new VoiceError("unsupported", "This browser can't record audio. Please use Chrome or Edge.");
       const stream = await getMic();
       const releaseMic = () => stream.getTracks().forEach((t) => t.stop());
       if (stopRequested) {
@@ -193,6 +197,7 @@ export function startRecording(opts: RecordOptions): RecordingHandle {
       releaseMic();
       if (cancelled) return null;
       if (blob.size < 1200) throw new VoiceError("no_speech", "We didn't hear anything. Tap the mic and speak a little louder.");
+      if (opts.mode === "audio") return { text: "", audioB64: await blobToBase64(blob), mime: blob.type, audioOnly: true };
       opts.onProcessing?.();
       const text = await transcribeWithServer(blob, opts.lang);
       if (!text && !opts.wantAudio) throw new VoiceError("no_speech", "We couldn't catch any words. Please try again.");

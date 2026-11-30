@@ -8,6 +8,9 @@ import { Talk } from "./screens/Talk";
 import { AgreementCards } from "./screens/AgreementCards";
 import { Gaps } from "./screens/Gaps";
 import { ReadBack } from "./screens/ReadBack";
+import { Consent } from "./screens/Consent";
+import { Final } from "./screens/Final";
+import { PublicAgreement } from "./screens/PublicAgreement";
 import { SAMPLE, sampleOpeningTurns } from "../shared/fixtures";
 
 function Header({ right }: { right?: ReactNode }) {
@@ -27,23 +30,11 @@ function Header({ right }: { right?: ReactNode }) {
   );
 }
 
-function Placeholder({ step }: { step: Step }) {
-  const { go } = useStore();
-  return (
-    <div className="space-y-4">
-      <p className="text-lg">The “{step}” step is coming next.</p>
-      <button className="underline" onClick={() => go("home")}>
-        Home
-      </button>
-    </div>
-  );
-}
-
 function Flow({ status }: { status: Status | null }) {
   const store = useStore();
   const { step } = store;
 
-  const screens: Partial<Record<Step, ReactNode>> = {
+  const screens: Record<Step, ReactNode> = {
     home: (
       <Home
         status={status}
@@ -67,6 +58,8 @@ function Flow({ status }: { status: Status | null }) {
     agreement: <AgreementCards status={status} />,
     gaps: <Gaps status={status} />,
     readback: <ReadBack status={status} />,
+    consent: <Consent status={status} />,
+    final: <Final status={status} />,
   };
 
   return (
@@ -86,13 +79,32 @@ function Flow({ status }: { status: Status | null }) {
         }
       />
       <ProgressBar step={step} />
-      <main className="mx-auto max-w-5xl px-4 py-6 pb-16">{screens[step] ?? <Placeholder step={step} />}</main>
+      <main className="mx-auto max-w-5xl px-4 py-6 pb-16">{screens[step]}</main>
     </>
   );
 }
 
 export default function App() {
   const status = useStatus();
+  const publicMatch = window.location.pathname.match(/^\/a\/([A-Za-z0-9]{1,64})\/?$/);
+
+  if (publicMatch) {
+    return (
+      <div className="min-h-dvh">
+        <Header
+          right={
+            <a href="/" className="flex min-h-12 items-center rounded-xl px-3 text-teal-900 hover:bg-teal-50">
+              Make your own →
+            </a>
+          }
+        />
+        <main className="mx-auto max-w-5xl px-4 py-6 pb-16">
+          <PublicAgreement id={publicMatch[1]} status={status} />
+        </main>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-dvh">
       <StoreProvider>
