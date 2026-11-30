@@ -1,11 +1,11 @@
 // Voice input. Two backends behind one interface:
 //  - "browser": Web Speech API (Chrome/Edge), live interim transcript.
-//  - "sarvam":  MediaRecorder -> POST /api/stt -> Sarvam speech-to-text (key stays on the server).
+//  - "server":  MediaRecorder -> POST /api/stt -> Sarvam or Gemini speech-to-text (keys stay on the server).
 //  - "audio":   MediaRecorder only, no transcript (consent fallback on browsers without speech recognition).
 // With wantAudio, the raw audio is also kept (used for the spoken consent).
 import { langInfo, type LangCode } from "../../shared/languages";
 
-export type VoiceMode = "sarvam" | "browser" | "audio";
+export type VoiceMode = "server" | "browser" | "audio";
 
 export const mediaRecorderSupported = () => typeof MediaRecorder !== "undefined";
 
@@ -49,8 +49,8 @@ export type RecordOptions = {
 
 export type RecordingHandle = { stop: () => void; cancel: () => void; done: Promise<RecordResult | null> };
 
-/** Sarvam's synchronous REST API accepts up to 30 seconds; stay safely under it. */
-export const SARVAM_MAX_SECONDS = 25;
+/** Sarvam's synchronous REST API accepts up to 30 seconds; stay safely under it (also used for Gemini). */
+export const SERVER_MAX_SECONDS = 25;
 
 // ---------- helpers ----------
 
@@ -76,7 +76,7 @@ export function getSpeechRecognition(): SRConstructor | null {
 
 export const browserSpeechSupported = () => typeof window !== "undefined" && getSpeechRecognition() !== null;
 
-export const UNSUPPORTED_MESSAGE = "Voice input needs Chrome or Edge, or set SARVAM_API_KEY.";
+export const UNSUPPORTED_MESSAGE = "Voice input needs Chrome or Edge, or set SARVAM_API_KEY or GEMINI_API_KEY.";
 
 function micError(e: unknown): VoiceError {
   const name = (e as { name?: string })?.name;
@@ -154,7 +154,7 @@ async function transcribeWithServer(blob: Blob, lang: LangCode): Promise<string>
   }
   const body = (await res.json().catch(() => ({}))) as { transcript?: string; error?: string; message?: string };
   if (!res.ok) {
-    if (body.error === "key_not_set") throw new VoiceError("key_not_set", body.message ?? "SARVAM_API_KEY is not set.");
+    if (body.error === "key_not_set") throw new VoiceError("key_not_set", body.message ?? "Server speech-to-text key is not set.");
     throw new VoiceError("stt_failed", body.message ?? "Couldn't understand the audio. Please try again.");
   }
   return (body.transcript ?? "").trim();
@@ -171,7 +171,7 @@ export function startRecording(opts: RecordOptions): RecordingHandle {
   let cancelImpl: () => void = () => {};
 
   const done = (async (): Promise<RecordResult | null> => {
-    if (opts.mode === "sarvam" || opts.mode === "audio") {
+    if (opts.mode === "server" || opts.mode === "audio") {
       if (!mediaRecorderSupported()) throw new VoiceError("unsupported", "This browser can't record audio. Please use Chrome or Edge.");
       const stream = await getMic();
       const releaseMic = () => stream.getTracks().forEach((t) => t.stop());
@@ -180,7 +180,7 @@ export function startRecording(opts: RecordOptions): RecordingHandle {
         return null;
       }
       const rec = recordStream(stream);
-      const maxSeconds = Math.min(opts.maxSeconds, SARVAM_MAX_SECONDS);
+      const maxSeconds = Math.min(opts.maxSeconds, SERVER_MAX_SECONDS);
       let timer = 0;
       const finished = new Promise<void>((resolve) => {
         stopImpl = () => resolve();
@@ -261,10 +261,13 @@ export function startRecording(opts: RecordOptions): RecordingHandle {
         else if (code === "network")
           error = new VoiceError(
             "network",
-            "Browser speech recognition needs the internet (the browser sends audio to its speech service). Check your connection, or set SARVAM_API_KEY.",
+            "This browser couldn't reach its speech service. Open the app in Google Chrome or Microsoft Edge (VS Code's preview, Brave and Opera can't do speech), check your internet, or set GEMINI_API_KEY or SARVAM_API_KEY on the server.",
           );
         else if (code === "language-not-supported")
-          error = new VoiceError("language", `This browser can't recognise ${langInfo(opts.lang).english}. Try Chrome, or set SARVAM_API_KEY.`);
+          error = new VoiceError(
+            "language",
+            `This browser can't recognise ${langInfo(opts.lang).english}. Try Chrome, or set GEMINI_API_KEY or SARVAM_API_KEY.`,
+          );
         else error = new VoiceError("stt_failed", "Speech recognition stopped unexpectedly. Please try again.");
       };
       rec.onend = () => resolve();

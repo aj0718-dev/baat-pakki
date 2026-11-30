@@ -44,7 +44,7 @@ Open **http://localhost:3000** in **Chrome or Edge** and **allow the microphone*
 
 **Without Docker** (Node 20+): `npm install`, then `npm run dev`. The API runs on :3000 and the app on http://localhost:5173. Alternatively: `npm run build && npm start`, then open http://localhost:3000.
 
-**Tests:** `npm test` runs 75 Vitest tests covering the schema, the gap logic, yes-detection, hashing and the API.
+**Tests:** `npm test` runs 77 Vitest tests covering the schema, the gap logic, yes-detection, hashing and the API.
 
 ## Environment variables
 
@@ -57,17 +57,18 @@ Every variable is optional. `docker-compose.yml` passes each one through `enviro
 | `ANTHROPIC_API_KEY` | — | Turns on Claude for understanding the deal, the gap-finder and translation. |
 | `ANTHROPIC_MODEL` | `claude-sonnet-5-5` | Claude model. |
 | `GEMINI_API_KEY` | — | Turns on Google Gemini for the same AI steps. A free key is available from Google AI Studio. |
-| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Gemini model. |
+| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Gemini model for the AI steps. |
+| `GEMINI_STT_MODEL` | `gemini-3.5-transcribe` | Gemini model for voice in (speech-to-text), used when there is no Sarvam key. |
 | `SARVAM_API_KEY` | — | Turns on Sarvam speech-to-text and text-to-speech (and Sarvam chat if there's no Anthropic key). |
 | `SARVAM_CHAT_MODEL` | `sarvam-105b` | Sarvam chat model. |
 | `SARVAM_STT_MODEL` | `saaras:v3` | Speech-to-text model. `saaras:v4` is Sarvam's newer default and also works. |
 | `SARVAM_TTS_MODEL` | `bulbul:v3` | Text-to-speech model. |
 | `SARVAM_TTS_SPEAKER` | `shubh` | Bulbul voice. |
-| `VOICE_PROVIDER` | `auto` | `auto` uses Sarvam voice if `SARVAM_API_KEY` is set, otherwise the browser. `browser` forces browser speech. |
+| `VOICE_PROVIDER` | `auto` | Voice in: `auto` uses Sarvam if `SARVAM_API_KEY` is set, then Gemini if `GEMINI_API_KEY` is set, otherwise the browser. Voice out: Sarvam if its key is set, otherwise the browser. `sarvam`, `gemini` or `browser` forces one. |
 | `PUBLIC_BASE_URL` | current origin | Base for the `/a/<id>` links in WhatsApp messages, e.g. `https://baat-pakki.onrender.com`. |
 | `DATA_DIR` | `./data` (`/app/data` in Docker) | Where `agreements.json` is stored. |
 
-The status chips on the Home screen show what's active: **Voice in:** Sarvam / Browser · **Voice out:** Sarvam / Browser · **AI:** Claude / Gemini / Sarvam / Sample.
+The status chips on the Home screen show what's active: **Voice in:** Sarvam / Gemini / Browser · **Voice out:** Sarvam / Browser · **AI:** Claude / Gemini / Sarvam / Sample.
 
 When run without Docker (`npm start` / `npm run dev`), the server reads `./.env` itself. Real environment variables take precedence.
 
@@ -120,8 +121,8 @@ tests        Vitest: schema, gaps, affirmation, hash, API
 | **Sarvam text-to-speech** (`bulbul`) | Reading questions and the agreement aloud | Pay-per-use per character; repeated lines are cached in the browser | External API; ≤ 2,500 characters per request (the app speaks one card at a time) | Browser `speechSynthesis`; if the device has no voice for the language, the text stays on screen with a note |
 | **Sarvam chat** (`sarvam-105b`) | Understanding the deal, gaps, translation (when there's no Anthropic or Gemini key) | Per token | External API | Claude or Gemini, or Sample mode |
 | **Anthropic Claude** (`claude-sonnet-5-5` by default) | Understanding the deal, gaps, translation | Per token (Sonnet 5.5: $2 / $10 per million input/output tokens). One agreement is a few short calls, so likely a few US cents (estimate, not measured) | External API; rate limits; a refusal is handled by the server-side fallback beta | Gemini or Sarvam chat, or Sample mode |
-| **Google Gemini** (`gemini-3.5-flash-lite` by default) | Understanding the deal, gaps, translation | Free tier from Google AI Studio; one agreement is about 8–10 short calls | Free-tier limits are per project and change over time (check aistudio.google.com/rate-limit); a limit hit shows a friendly "wait a minute" message | Claude or Sarvam chat, or Sample mode |
-| **Browser Web Speech API** | Voice in without Sarvam | Free | **Speech recognition works only in Chrome and Edge** (not Firefox), needs internet, and **sends audio to the browser vendor's speech service** (Google or Microsoft) | Set `SARVAM_API_KEY`; typing |
+| **Google Gemini** (`gemini-3.5-flash-lite` and `gemini-3.5-transcribe` by default) | Understanding the deal, gaps, translation; voice in when there is no Sarvam key | Free tier from Google AI Studio; one agreement is about 8–10 short calls | Free-tier limits are per project and change over time (check aistudio.google.com/rate-limit); a limit hit shows a friendly "wait a minute" message | Claude or Sarvam chat, or Sample mode |
+| **Browser Web Speech API** | Voice in without Sarvam or Gemini | Free | **Speech recognition works only in Google Chrome and Microsoft Edge.** Firefox has none; Brave, Opera and VS Code's preview expose it but always fail with a `network` error. It needs internet and **sends audio to the browser vendor's speech service** (Google or Microsoft) | Set `GEMINI_API_KEY` or `SARVAM_API_KEY`; typing |
 | **Browser `speechSynthesis`** | Voice out without Sarvam | Free | Indic voices depend on the device and OS; many laptops lack Bengali, Kannada, Tamil, Telugu or Marathi voices | Set `SARVAM_API_KEY`; text on screen |
 | **WhatsApp `wa.me` links** | Sharing a copy | Free (no WhatsApp API) | Needs WhatsApp on the device | Copy link, Save as PDF |
 | **Google Fonts** (Noto Sans family) | Indic scripts | Free | Needs internet | System fonts |
@@ -129,7 +130,7 @@ tests        Vitest: schema, gaps, affirmation, hash, API
 ## Privacy
 
 - **API keys stay on the server.** The browser only talks to `/api/*`, and `/api/status` never returns secrets.
-- **What leaves the device:** spoken audio goes to Sarvam if it's set up. Otherwise it goes to the browser vendor's speech service (Google or Microsoft) through the Web Speech API. Transcripts go to Claude, Gemini or Sarvam for understanding and translation. Sample mode sends no text to any AI.
+- **What leaves the device:** spoken audio goes to Sarvam if it's set up, otherwise to Gemini if that's set up. Otherwise it goes to the browser vendor's speech service (Google or Microsoft) through the Web Speech API. Transcripts go to Claude, Gemini or Sarvam for understanding and translation. Sample mode sends no text to any AI.
 - **Gemini free tier:** Google's pricing page says free-tier content is used to improve Google's products; paid-tier content isn't. That's fine for a demo, but real workers' conversations should go through a paid key.
 - **What is stored:** the final agreement, the conversation transcript, and both consent recordings (base64 audio) go in a plain JSON file on the server. The in-progress draft stays in the browser's localStorage until a new agreement is started.
 - **Sharing:** anyone with an `/a/<id>` link can view that agreement. There are no accounts, no analytics and no ads.

@@ -26,7 +26,7 @@ export function cleanSpokenName(raw: string): string {
 /** Which voice-input path is usable right now (null = none on this browser). */
 export function voiceInputMode(status: Status | null): VoiceMode | null {
   if (!status) return null;
-  if (status.stt === "sarvam") return "sarvam";
+  if (status.stt !== "browser") return "server";
   return browserSpeechSupported() ? "browser" : null;
 }
 

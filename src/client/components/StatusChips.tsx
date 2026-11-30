@@ -28,7 +28,7 @@ export function StatusChips({ status }: { status: Status | null }) {
   }
   return (
     <div className="flex flex-wrap gap-2" aria-label="Active providers">
-      <Chip name="Voice in" value={label[status.stt]} tone={status.stt === "sarvam" ? "good" : "plain"} />
+      <Chip name="Voice in" value={label[status.stt]} tone={status.stt !== "browser" ? "good" : "plain"} />
       <Chip name="Voice out" value={label[status.tts]} tone={status.tts === "sarvam" ? "good" : "plain"} />
       <Chip name="AI" value={label[status.ai]} tone={status.ai === "sample" ? "warn" : "good"} />
     </div>

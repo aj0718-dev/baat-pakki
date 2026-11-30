@@ -2,8 +2,9 @@ import express, { type NextFunction, type Request, type Response } from "express
 import fs from "node:fs";
 import { z } from "zod";
 import path from "node:path";
-import { publicStatus } from "./config.js";
-import { HttpError } from "./errors.js";
+import { publicStatus, sttProvider } from "./config.js";
+import { HttpError, keyNotSet } from "./errors.js";
+import { geminiTranscribe } from "./gemini.js";
 import { storage } from "./storage.js";
 import { sarvamSpeak, sarvamTranscribe } from "./sarvam.js";
 import { isLang, partyLangs, type LangCode } from "../shared/languages.js";
@@ -57,13 +58,17 @@ export function createApp() {
     res.json(publicStatus());
   });
 
-  // ---- Voice in: audio body -> Sarvam speech-to-text ----
+  // ---- Voice in: audio body -> Sarvam or Gemini speech-to-text ----
   app.post("/api/stt", express.raw({ type: () => true, limit: "10mb" }), async (req, res) => {
+    const provider = sttProvider();
+    if (provider === "browser") throw keyNotSet("Server speech-to-text", "SARVAM_API_KEY or GEMINI_API_KEY");
     const lang = String(req.query.lang ?? "");
     if (!isLang(lang)) throw new HttpError(400, "bad_request", "Unknown language.");
     const audio = req.body as Buffer;
     if (!Buffer.isBuffer(audio) || audio.length < 500) throw new HttpError(400, "bad_request", "No audio received. Please record again.");
-    const transcript = await sarvamTranscribe(audio, String(req.headers["content-type"] ?? "audio/webm"), lang);
+    const mime = String(req.headers["content-type"] ?? "audio/webm");
+    const transcript =
+      provider === "gemini" ? await geminiTranscribe(audio, mime, lang) : await sarvamTranscribe(audio, mime, lang);
     res.json({ transcript });
   });
 

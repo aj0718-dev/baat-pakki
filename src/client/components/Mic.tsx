@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { htmlLang, type LangCode } from "../../shared/languages";
 import {
-  SARVAM_MAX_SECONDS,
+  SERVER_MAX_SECONDS,
   startRecording,
   VoiceError,
   type RecordingHandle,
@@ -46,7 +46,7 @@ export function useRecorder(mode: VoiceMode | undefined) {
     setInterim("");
     setActiveKey(key);
     setState("starting");
-    const max = mode === "sarvam" ? Math.min(opts.maxSeconds, SARVAM_MAX_SECONDS) : opts.maxSeconds;
+    const max = mode === "server" ? Math.min(opts.maxSeconds, SERVER_MAX_SECONDS) : opts.maxSeconds;
     const h = startRecording({
       ...opts,
       mode,

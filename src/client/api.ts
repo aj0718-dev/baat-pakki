@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 
 export type Status = {
-  stt: "sarvam" | "browser";
+  stt: "sarvam" | "gemini" | "browser";
   tts: "sarvam" | "browser";
   ai: "anthropic" | "gemini" | "sarvam" | "sample";
   aiModel: string | null;

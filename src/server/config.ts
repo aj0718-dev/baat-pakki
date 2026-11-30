@@ -2,7 +2,8 @@
 // Secrets never leave this module except to call the provider APIs.
 
 export type AiProvider = "anthropic" | "gemini" | "sarvam" | "sample";
-export type VoiceProvider = "sarvam" | "browser";
+export type SttProvider = "sarvam" | "gemini" | "browser";
+export type TtsProvider = "sarvam" | "browser";
 
 const env = (name: string): string => (process.env[name] ?? "").trim();
 
@@ -12,6 +13,7 @@ export const config = {
   anthropicModel: () => env("ANTHROPIC_MODEL") || "claude-sonnet-5-5",
   geminiKey: () => env("GEMINI_API_KEY"),
   geminiModel: () => env("GEMINI_MODEL") || "gemini-3.5-flash-lite",
+  geminiSttModel: () => env("GEMINI_STT_MODEL") || "gemini-3.5-transcribe",
   sarvamKey: () => env("SARVAM_API_KEY"),
   sarvamChatModel: () => env("SARVAM_CHAT_MODEL") || "sarvam-105b",
   sarvamSttModel: () => env("SARVAM_STT_MODEL") || "saaras:v3",
@@ -48,8 +50,24 @@ function aiModelName(ai: AiProvider): string | null {
   return null;
 }
 
-/** Voice in/out provider. VOICE_PROVIDER = auto | sarvam | browser. */
-export function voiceProvider(): VoiceProvider {
+/**
+ * Voice in (speech-to-text). VOICE_PROVIDER = auto | sarvam | gemini | browser.
+ * auto: Sarvam if its key is set, else Gemini if its key is set, else the browser's Web Speech API.
+ */
+export function sttProvider(): SttProvider {
+  const wanted = env("VOICE_PROVIDER").toLowerCase() || "auto";
+  const sarvam = Boolean(config.sarvamKey());
+  const gemini = Boolean(config.geminiKey());
+  if (wanted === "browser") return "browser";
+  if (wanted === "sarvam") return sarvam ? "sarvam" : "browser";
+  if (wanted === "gemini") return gemini ? "gemini" : "browser";
+  if (sarvam) return "sarvam";
+  if (gemini) return "gemini";
+  return "browser";
+}
+
+/** Voice out (text-to-speech): Sarvam if its key is set (and not forced to browser), else the browser's voices. */
+export function ttsProvider(): TtsProvider {
   const wanted = env("VOICE_PROVIDER").toLowerCase() || "auto";
   if (wanted === "browser") return "browser";
   return config.sarvamKey() ? "sarvam" : "browser";
@@ -58,10 +76,9 @@ export function voiceProvider(): VoiceProvider {
 /** Public, non-secret status for the UI chips. */
 export function publicStatus() {
   const ai = aiProvider();
-  const voice = voiceProvider();
   return {
-    stt: voice,
-    tts: voice,
+    stt: sttProvider(),
+    tts: ttsProvider(),
     ai,
     aiModel: aiModelName(ai),
     publicBaseUrl: config.publicBaseUrl() || null,

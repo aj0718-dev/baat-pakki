@@ -54,11 +54,29 @@ describe("health and status", () => {
     expect(raw).not.toContain("SECRET");
   });
 
-  it("uses Gemini when only a Gemini key is set (voice stays in the browser), without leaking the key", async () => {
+  it("uses Gemini for AI and voice in when only a Gemini key is set (voice out stays in the browser), without leaking the key", async () => {
     process.env.GEMINI_API_KEY = "AQ.test-SECRET-3";
     const raw = await (await fetch(`${base}/api/status`)).text();
-    expect(JSON.parse(raw)).toMatchObject({ ai: "gemini", aiModel: "gemini-3.5-flash-lite", stt: "browser", tts: "browser" });
+    expect(JSON.parse(raw)).toMatchObject({ ai: "gemini", aiModel: "gemini-3.5-flash-lite", stt: "gemini", tts: "browser" });
     expect(raw).not.toContain("SECRET");
+  });
+
+  it("voice in prefers Sarvam over Gemini; VOICE_PROVIDER can force gemini or browser", async () => {
+    process.env.GEMINI_API_KEY = "g";
+    process.env.SARVAM_API_KEY = "s";
+    expect((await (await fetch(`${base}/api/status`)).json())).toMatchObject({ stt: "sarvam", tts: "sarvam" });
+    process.env.VOICE_PROVIDER = "gemini";
+    expect((await (await fetch(`${base}/api/status`)).json())).toMatchObject({ stt: "gemini", tts: "sarvam" });
+    process.env.VOICE_PROVIDER = "browser";
+    expect((await (await fetch(`${base}/api/status`)).json())).toMatchObject({ stt: "browser", tts: "browser" });
+  });
+
+  it("/api/stt says 'key not set' when voice in is the browser", async () => {
+    process.env.GEMINI_API_KEY = "g";
+    process.env.VOICE_PROVIDER = "browser";
+    const r = await post("/api/stt?lang=hi-IN", "x".repeat(2000), { "Content-Type": "audio/webm" });
+    expect(r.status).toBe(503);
+    expect((await r.json()).error).toBe("key_not_set");
   });
 
   it("auto order is Anthropic, then Gemini, then Sarvam", async () => {
