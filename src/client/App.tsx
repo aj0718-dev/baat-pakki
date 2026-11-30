@@ -6,6 +6,7 @@ import { Home } from "./screens/Home";
 import { Parties } from "./screens/Parties";
 import { Talk } from "./screens/Talk";
 import { AgreementCards } from "./screens/AgreementCards";
+import { Gaps } from "./screens/Gaps";
 import { SAMPLE, sampleOpeningTurns } from "../shared/fixtures";
 
 function Header({ right }: { right?: ReactNode }) {
@@ -63,6 +64,7 @@ function Flow({ status }: { status: Status | null }) {
     parties: <Parties status={status} />,
     talk: <Talk status={status} />,
     agreement: <AgreementCards status={status} />,
+    gaps: <Gaps status={status} />,
   };
 
   return (
