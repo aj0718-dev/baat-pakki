@@ -5,7 +5,16 @@ export type AiProvider = "anthropic" | "gemini" | "sarvam" | "sample";
 export type SttProvider = "sarvam" | "gemini" | "browser";
 export type TtsProvider = "sarvam" | "browser";
 
-const env = (name: string): string => (process.env[name] ?? "").trim();
+/**
+ * Placeholder values copied from .env.example (e.g. "your-anthropic-api-key") count as unset,
+ * so copying the example file and filling in only one key still works.
+ */
+const PLACEHOLDER = /^(your[-_]|<.*>$|changeme$)/i;
+
+const env = (name: string): string => {
+  const v = (process.env[name] ?? "").trim();
+  return PLACEHOLDER.test(v) ? "" : v;
+};
 
 export const config = {
   port: () => Number(env("PORT")) || 3000,

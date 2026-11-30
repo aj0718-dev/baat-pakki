@@ -79,6 +79,15 @@ describe("health and status", () => {
     expect((await r.json()).error).toBe("key_not_set");
   });
 
+  it("treats .env.example placeholder values as unset", async () => {
+    process.env.ANTHROPIC_API_KEY = "your-anthropic-api-key";
+    process.env.SARVAM_API_KEY = "your-sarvam-api-key";
+    process.env.GEMINI_API_KEY = "AQ.real-looking-key";
+    expect(await (await fetch(`${base}/api/status`)).json()).toMatchObject({ ai: "gemini", stt: "gemini", tts: "browser" });
+    process.env.GEMINI_API_KEY = "your-gemini-api-key";
+    expect(await (await fetch(`${base}/api/status`)).json()).toMatchObject({ ai: "sample", stt: "browser", tts: "browser" });
+  });
+
   it("auto order is Anthropic, then Gemini, then Sarvam", async () => {
     process.env.GEMINI_API_KEY = "g";
     process.env.SARVAM_API_KEY = "s";

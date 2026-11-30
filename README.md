@@ -44,7 +44,7 @@ Open **http://localhost:3000** in **Chrome or Edge** and **allow the microphone*
 
 **Without Docker** (Node 20+): `npm install`, then `npm run dev`. The API runs on :3000 and the app on http://localhost:5173. Alternatively: `npm run build && npm start`, then open http://localhost:3000.
 
-**Tests:** `npm test` runs 77 Vitest tests covering the schema, the gap logic, yes-detection, hashing and the API.
+**Tests:** `npm test` runs 78 Vitest tests covering the schema, the gap logic, yes-detection, hashing and the API.
 
 ## Environment variables
 
