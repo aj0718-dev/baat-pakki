@@ -1,19 +1,87 @@
-import { useStatus } from "./api";
+import type { ReactNode } from "react";
+import { useStatus, type Status } from "./api";
+import { ProgressBar } from "./components/Progress";
+import { StoreProvider, newDraft, useStore, type Step } from "./state";
 import { Home } from "./screens/Home";
+import { Parties } from "./screens/Parties";
+import { Talk } from "./screens/Talk";
+import { SAMPLE, sampleOpeningTurns } from "../shared/fixtures";
 
-function Header() {
+function Header({ right }: { right?: ReactNode }) {
   return (
-    <header className="no-print border-b border-stone-200 bg-paper/90">
+    <header className="no-print border-b border-stone-200 bg-paper">
       <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3">
-        <a href="/" className="flex items-center gap-3" aria-label="Baat Pakki home">
+        <a href="/" className="flex items-center gap-3 rounded-xl focus-visible:outline-4 focus-visible:outline-teal-500" aria-label="Baat Pakki home">
           <img src="/favicon.svg" alt="" className="h-10 w-10" />
           <span>
             <span className="block text-xl font-extrabold leading-tight text-teal-900">Baat Pakki</span>
             <span className="block text-sm text-muted">Jo bola, wahi likha</span>
           </span>
         </a>
+        {right}
       </div>
     </header>
+  );
+}
+
+function Placeholder({ step }: { step: Step }) {
+  const { go } = useStore();
+  return (
+    <div className="space-y-4">
+      <p className="text-lg">The “{step}” step is coming next.</p>
+      <button className="underline" onClick={() => go("home")}>
+        Home
+      </button>
+    </div>
+  );
+}
+
+function Flow({ status }: { status: Status | null }) {
+  const store = useStore();
+  const { step } = store;
+
+  const screens: Partial<Record<Step, ReactNode>> = {
+    home: (
+      <Home
+        status={status}
+        onNew={() => store.reset(newDraft(), "parties")}
+        onSample={() =>
+          store.reset(
+            {
+              ...newDraft(),
+              parties: { employer: { ...SAMPLE.parties.employer }, worker: { ...SAMPLE.parties.worker } },
+              transcript: sampleOpeningTurns(),
+            },
+            "talk",
+          )
+        }
+        hasDraft={Boolean(store.resumeStep)}
+        onResume={store.resume}
+      />
+    ),
+    parties: <Parties status={status} />,
+    talk: <Talk status={status} />,
+  };
+
+  return (
+    <>
+      <Header
+        right={
+          step !== "home" ? (
+            <button
+              type="button"
+              onClick={() => store.go("home")}
+              className="min-h-12 rounded-xl px-3 text-teal-900 hover:bg-teal-50"
+              aria-label="Go to home screen"
+            >
+              ⌂ Home
+            </button>
+          ) : null
+        }
+      />
+      <ProgressBar step={step} />
+      <main className="mx-auto max-w-5xl px-4 py-6 pb-16">{screens[step] ?? <Placeholder step={step} />}</main>
+    </>
   );
 }
 
@@ -21,10 +89,9 @@ export default function App() {
   const status = useStatus();
   return (
     <div className="min-h-dvh">
-      <Header />
-      <main className="mx-auto max-w-5xl px-4 py-6">
-        <Home status={status} onNew={() => alert("Coming in M2")} onSample={() => alert("Coming in M3")} />
-      </main>
+      <StoreProvider>
+        <Flow status={status} />
+      </StoreProvider>
     </div>
   );
 }

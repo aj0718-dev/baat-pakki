@@ -4,6 +4,8 @@ import path from "node:path";
 import { publicStatus } from "./config.js";
 import { HttpError } from "./errors.js";
 import { storage } from "./storage.js";
+import { sarvamSpeak, sarvamTranscribe } from "./sarvam.js";
+import { isLang } from "../shared/languages.js";
 
 export function createApp() {
   const app = express();
@@ -16,6 +18,24 @@ export function createApp() {
 
   app.get("/api/status", (_req, res) => {
     res.json(publicStatus());
+  });
+
+  // ---- Voice in: audio body -> Sarvam speech-to-text ----
+  app.post("/api/stt", express.raw({ type: () => true, limit: "10mb" }), async (req, res) => {
+    const lang = String(req.query.lang ?? "");
+    if (!isLang(lang)) throw new HttpError(400, "bad_request", "Unknown language.");
+    const audio = req.body as Buffer;
+    if (!Buffer.isBuffer(audio) || audio.length < 500) throw new HttpError(400, "bad_request", "No audio received. Please record again.");
+    const transcript = await sarvamTranscribe(audio, String(req.headers["content-type"] ?? "audio/webm"), lang);
+    res.json({ transcript });
+  });
+
+  // ---- Voice out: text -> Sarvam text-to-speech ----
+  app.post("/api/tts", async (req, res) => {
+    const { text, lang } = (req.body ?? {}) as { text?: unknown; lang?: unknown };
+    if (!isLang(lang)) throw new HttpError(400, "bad_request", "Unknown language.");
+    if (typeof text !== "string" || !text.trim()) throw new HttpError(400, "bad_request", "Nothing to read.");
+    res.json(await sarvamSpeak(text.trim(), lang));
   });
 
   app.get("/api/agreements", async (_req, res) => {
