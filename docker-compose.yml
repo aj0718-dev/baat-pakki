@@ -1,0 +1,27 @@
+# `docker compose up` works with no .env and no keys (Sample mode + browser speech).
+# Every variable is passed through `environment:` with an empty default — no env_file.
+services:
+  app:
+    build: .
+    image: baat-pakki:latest
+    ports:
+      - "${PORT:-3000}:${PORT:-3000}"
+    environment:
+      - PORT=${PORT:-3000}
+      - LLM_PROVIDER=${LLM_PROVIDER:-auto}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - ANTHROPIC_MODEL=${ANTHROPIC_MODEL:-}
+      - SARVAM_API_KEY=${SARVAM_API_KEY:-}
+      - SARVAM_CHAT_MODEL=${SARVAM_CHAT_MODEL:-}
+      - SARVAM_STT_MODEL=${SARVAM_STT_MODEL:-}
+      - SARVAM_TTS_MODEL=${SARVAM_TTS_MODEL:-}
+      - SARVAM_TTS_SPEAKER=${SARVAM_TTS_SPEAKER:-}
+      - VOICE_PROVIDER=${VOICE_PROVIDER:-auto}
+      - PUBLIC_BASE_URL=${PUBLIC_BASE_URL:-}
+      - DATA_DIR=/app/data
+    volumes:
+      - baat-pakki-data:/app/data
+    restart: unless-stopped
+
+volumes:
+  baat-pakki-data:
